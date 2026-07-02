@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpecPilot — Work Plan</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg-base: #0d1117; --bg-surface: #161b22; --border-subtle: #30363d;
+      --text-primary: #e6edf3; --text-secondary: #9da7b3; --accent: #58a6ff;
+    }
+    body { margin: 0; background: var(--bg-base); color: var(--text-primary);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; }
+    main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 96px; }
+    h1, h2 { border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
+    h2 { margin-top: 40px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; background: var(--bg-surface); }
+    th, td { border: 1px solid var(--border-subtle); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { color: var(--text-secondary); }
+    .mermaid { background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: 10px; padding: 16px; margin: 16px 0; }
+    a { color: var(--accent); }
+    code { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SpecPilot — Work Plan</h1>
+  <p>Companion rendering of <a href="plan.md">plan.md</a>, the machine-checkable source of truth.
+     Work Scope: Product/system. Plan Type: Implementation. Implementation Readiness: Code-ready.
+     20 PRs across 5 milestones.</p>
+
+  <h2>PR Dependency Graph</h2>
+  <p>Critical-path PRs are highlighted.</p>
+  <pre class="mermaid">
+flowchart LR
+  SCAFFOLD["Scaffold monorepo"]:::cp
+  CONTRACT["Shared contract"]:::cp
+  VALIDATE["Validation"]
+  NAMING["Naming"]
+  PRDGEN["PRD generator"]:::cp
+  TRSGEN["TRS generator"]
+  UXGEN["UX generator"]
+  GENSERVICE["Generation service"]:::cp
+  HTTP["Generate endpoint"]:::cp
+  EXPORTSVC["Export service"]
+  APIEXPORT["Export endpoint"]
+  THEME["Dark theme"]
+  APPSHELL["App shell"]
+  APICLIENT["API client"]:::cp
+  INPUTFORM["Input form"]:::cp
+  OUTPUTVIEW["Output view"]
+  EXPORTUI["Export UI"]
+  E2E["E2E acceptance"]:::cp
+  DEPLOY["Container + smoke"]:::cp
+  DOCS["Docs + help"]
+  SCAFFOLD --> CONTRACT
+  CONTRACT --> VALIDATE
+  CONTRACT --> NAMING
+  CONTRACT --> PRDGEN
+  CONTRACT --> TRSGEN
+  CONTRACT --> UXGEN
+  PRDGEN --> GENSERVICE
+  TRSGEN --> GENSERVICE
+  UXGEN --> GENSERVICE
+  VALIDATE --> GENSERVICE
+  GENSERVICE --> HTTP
+  NAMING --> EXPORTSVC
+  CONTRACT --> EXPORTSVC
+  EXPORTSVC --> APIEXPORT
+  HTTP --> APIEXPORT
+  SCAFFOLD --> THEME
+  THEME --> APPSHELL
+  HTTP --> APICLIENT
+  APIEXPORT --> APICLIENT
+  VALIDATE --> INPUTFORM
+  APICLIENT --> INPUTFORM
+  APPSHELL --> INPUTFORM
+  APPSHELL --> OUTPUTVIEW
+  CONTRACT --> OUTPUTVIEW
+  APICLIENT --> EXPORTUI
+  NAMING --> EXPORTUI
+  OUTPUTVIEW --> EXPORTUI
+  INPUTFORM --> E2E
+  OUTPUTVIEW --> E2E
+  EXPORTUI --> E2E
+  APIEXPORT --> DEPLOY
+  EXPORTUI --> DEPLOY
+  APPSHELL --> DOCS
+  EXPORTUI --> DOCS
+  classDef cp fill:#1f6feb,stroke:#58a6ff,color:#ffffff;
+  </pre>
+
+  <h2>Parallel Waves</h2>
+  <pre class="mermaid">
+gantt
+  title SpecPilot delivery waves
+  dateFormat X
+  axisFormat %s
+  section Wave 1
+  Scaffold monorepo (PR-FOUND-SCAFFOLD) :0, 1
+  section Wave 2
+  Shared contract (PR-SHARED-CONTRACT) :1, 2
+  section Wave 3
+  Validation (PR-SHARED-VALIDATE) :2, 3
+  Naming (PR-SHARED-NAMING) :2, 3
+  PRD generator (PR-CORE-PRDGEN) :2, 3
+  TRS generator (PR-CORE-TRSGEN) :2, 3
+  UX generator (PR-CORE-UXGEN) :2, 3
+  Dark theme (PR-WEB-THEME) :2, 3
+  section Wave 4
+  Generation service (PR-APP-GENSERVICE) :3, 4
+  Export service (PR-APP-EXPORTSVC) :3, 4
+  App shell (PR-WEB-APPSHELL) :3, 4
+  section Wave 5
+  Generate endpoint (PR-API-HTTP) :4, 5
+  Output view (PR-WEB-OUTPUTVIEW) :4, 5
+  section Wave 6
+  Export endpoint (PR-API-EXPORT) :5, 6
+  API client (PR-WEB-APICLIENT) :5, 6
+  section Wave 7
+  Input form (PR-WEB-INPUTFORM) :6, 7
+  Export UI (PR-WEB-EXPORTUI) :6, 7
+  section Wave 8
+  E2E acceptance (PR-E2E-ACCEPTANCE) :7, 8
+  Container + smoke (PR-DEPLOY-CONTAINER) :7, 8
+  Docs + help (PR-DOCS-USERGUIDE) :7, 8
+  </pre>
+
+  <h2>PR Summary and Planned Touch Sets</h2>
+  <table>
+    <tr><th>PR</th><th>Scope</th><th>COMP</th><th>Key touch set</th><th>LOC</th></tr>
+    <tr><td>PR-FOUND-SCAFFOLD</td><td>Monorepo scaffold</td><td>—</td><td>package.json, tsconfig, workspaces</td><td>240</td></tr>
+    <tr><td>PR-SHARED-CONTRACT</td><td>Contract + types</td><td>COMP-TYPES</td><td>shared/src/contract.ts</td><td>180</td></tr>
+    <tr><td>PR-SHARED-VALIDATE</td><td>Request validation</td><td>COMP-VALIDATE</td><td>shared/src/validate.ts</td><td>150</td></tr>
+    <tr><td>PR-SHARED-NAMING</td><td>Filename prefixing</td><td>COMP-NAMING</td><td>shared/src/naming.ts</td><td>120</td></tr>
+    <tr><td>PR-CORE-PRDGEN</td><td>PRD generator</td><td>COMP-PRDGEN</td><td>server/src/core/prdGen.ts</td><td>220</td></tr>
+    <tr><td>PR-CORE-TRSGEN</td><td>TRS generator</td><td>COMP-TRSGEN</td><td>server/src/core/trsGen.ts</td><td>240</td></tr>
+    <tr><td>PR-CORE-UXGEN</td><td>UX generator</td><td>COMP-UXGEN</td><td>server/src/core/uxGen.ts</td><td>200</td></tr>
+    <tr><td>PR-APP-GENSERVICE</td><td>Generation service</td><td>COMP-GENSERVICE</td><td>server/src/app/genService.ts</td><td>190</td></tr>
+    <tr><td>PR-API-HTTP</td><td>Generate endpoint</td><td>COMP-HTTPAPI</td><td>server/src/http/*</td><td>260</td></tr>
+    <tr><td>PR-APP-EXPORTSVC</td><td>Export builders</td><td>COMP-EXPORTSVC</td><td>server/src/app/exportService.ts</td><td>260</td></tr>
+    <tr><td>PR-API-EXPORT</td><td>Export endpoint</td><td>COMP-HTTPAPI</td><td>server/src/http/exportRoute.ts</td><td>150</td></tr>
+    <tr><td>PR-WEB-THEME</td><td>Dark theme</td><td>COMP-THEME</td><td>web/src/theme/*</td><td>200</td></tr>
+    <tr><td>PR-WEB-APPSHELL</td><td>App shell + help</td><td>COMP-APPSHELL</td><td>web/src/app/*</td><td>180</td></tr>
+    <tr><td>PR-WEB-APICLIENT</td><td>API client</td><td>COMP-APICLIENT</td><td>web/src/api/client.ts</td><td>180</td></tr>
+    <tr><td>PR-WEB-INPUTFORM</td><td>Input form</td><td>COMP-INPUTFORM</td><td>web/src/features/input/*</td><td>260</td></tr>
+    <tr><td>PR-WEB-OUTPUTVIEW</td><td>Output view</td><td>COMP-OUTPUTVIEW</td><td>web/src/features/output/*</td><td>280</td></tr>
+    <tr><td>PR-WEB-EXPORTUI</td><td>Export UI</td><td>COMP-EXPORTUI</td><td>web/src/features/export/*</td><td>220</td></tr>
+    <tr><td>PR-E2E-ACCEPTANCE</td><td>E2E tests</td><td>—</td><td>e2e/*</td><td>260</td></tr>
+    <tr><td>PR-DEPLOY-CONTAINER</td><td>Container + smoke</td><td>—</td><td>Dockerfile, deploy/*</td><td>170</td></tr>
+    <tr><td>PR-DOCS-USERGUIDE</td><td>Docs + help</td><td>—</td><td>README.md, docs/*</td><td>190</td></tr>
+  </table>
+
+  <p>See <a href="plan.md">plan.md</a> for full Planned Touch Sets, Red/Green steps, Test Levels,
+     the complete Coverage Map, and Sequencing &amp; Risks.</p>
+</main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+</body>
+</html>

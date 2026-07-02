@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpecPilot — Software Design Document</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg-base: #0d1117; --bg-surface: #161b22; --border-subtle: #30363d;
+      --text-primary: #e6edf3; --text-secondary: #9da7b3; --accent: #58a6ff;
+    }
+    body { margin: 0; background: var(--bg-base); color: var(--text-primary);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; }
+    main { max-width: 1000px; margin: 0 auto; padding: 32px 24px 96px; }
+    h1, h2 { color: var(--text-primary); border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
+    h2 { margin-top: 40px; }
+    code { font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; background: var(--bg-surface); }
+    th, td { border: 1px solid var(--border-subtle); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { color: var(--text-secondary); }
+    .mermaid { background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: 10px; padding: 16px; margin: 16px 0; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SpecPilot — Software Design Document</h1>
+  <p>Companion rendering of <a href="design.md">design.md</a>, which is the machine-checkable
+     source of truth. IDs and tables are kept in sync with the markdown.</p>
+
+  <h2>Overview</h2>
+  <p>SpecPilot is a React single-page front-end plus a stateless Node/Express back-end that turns
+     a product description into a first-draft PRD, TRS, and UX Design Mockups. The design is a
+     layered, dependency-inward architecture with a pure deterministic generation core and a thin
+     I/O shell. Work Scope: Product/system. Design Depth: HLD. Implementation Readiness:
+     Decomposable.</p>
+
+  <h2>Component &amp; Layer Diagram</h2>
+  <pre class="mermaid">
+flowchart TD
+  subgraph SHARED["LAYER-SHARED"]
+    TYPES["COMP-TYPES"]
+    VALIDATE["COMP-VALIDATE"]
+    NAMING["COMP-NAMING"]
+  end
+  subgraph PRES["LAYER-PRESENTATION"]
+    APPSHELL["COMP-APPSHELL"]
+    INPUTFORM["COMP-INPUTFORM"]
+    OUTPUTVIEW["COMP-OUTPUTVIEW"]
+    EXPORTUI["COMP-EXPORTUI"]
+    THEME["COMP-THEME"]
+  end
+  subgraph ADAPT["LAYER-ADAPTER"]
+    APICLIENT["COMP-APICLIENT"]
+    HTTPAPI["COMP-HTTPAPI"]
+  end
+  subgraph APP["LAYER-APPLICATION"]
+    GENSERVICE["COMP-GENSERVICE"]
+    EXPORTSVC["COMP-EXPORTSVC"]
+  end
+  subgraph CORE["LAYER-CORE"]
+    PRDGEN["COMP-PRDGEN"]
+    TRSGEN["COMP-TRSGEN"]
+    UXGEN["COMP-UXGEN"]
+  end
+  APPSHELL --> THEME
+  INPUTFORM --> VALIDATE
+  INPUTFORM --> APICLIENT
+  INPUTFORM --> TYPES
+  OUTPUTVIEW --> TYPES
+  EXPORTUI --> APICLIENT
+  EXPORTUI --> NAMING
+  APICLIENT --> HTTPAPI
+  HTTPAPI --> GENSERVICE
+  HTTPAPI --> EXPORTSVC
+  HTTPAPI --> VALIDATE
+  GENSERVICE --> PRDGEN
+  GENSERVICE --> TRSGEN
+  GENSERVICE --> UXGEN
+  EXPORTSVC --> NAMING
+  </pre>
+
+  <h2>Key Flow — Generation (UC-GEN-RUN)</h2>
+  <pre class="mermaid">
+sequenceDiagram
+  participant U as User
+  participant IF as COMP-INPUTFORM
+  participant V as COMP-VALIDATE
+  participant AC as COMP-APICLIENT
+  participant API as COMP-HTTPAPI
+  participant GS as COMP-GENSERVICE
+  participant PG as COMP-PRDGEN
+  U->>IF: enter title, details, select types
+  IF->>V: validate(request)
+  V-->>IF: ok
+  IF->>AC: generate(request)
+  AC->>API: POST /api/generate
+  API->>V: validate(request)
+  API->>GS: generate(request)
+  GS->>PG: buildPrd(request)
+  PG-->>GS: prd sections
+  GS-->>API: documents
+  API-->>AC: 200 documents
+  AC-->>IF: documents
+  </pre>
+
+  <h2>Key Flow — Export (UC-EXPORT-WORDPDF)</h2>
+  <pre class="mermaid">
+sequenceDiagram
+  participant U as User
+  participant EU as COMP-EXPORTUI
+  participant AC as COMP-APICLIENT
+  participant API as COMP-HTTPAPI
+  participant ES as COMP-EXPORTSVC
+  participant NM as COMP-NAMING
+  U->>EU: click export to Word
+  EU->>AC: exportDocument(content, title, word)
+  AC->>API: POST /api/export
+  API->>ES: buildWord(content, name)
+  ES->>NM: prefixFilename(title, word, docx)
+  NM-->>ES: "Acme-prd.docx"
+  ES-->>API: file buffer + name
+  API-->>AC: 200 binary + Content-Disposition
+  AC-->>EU: trigger browser download
+  </pre>
+
+  <h2>Data Model (client session only; no server persistence)</h2>
+  <pre class="mermaid">
+erDiagram
+  SESSION ||--|| REQUEST : holds
+  REQUEST ||--o{ DOCUMENT : produces
+  DOCUMENT ||--o{ EDIT : receives
+  SESSION {
+    string sessionId
+    string theme
+  }
+  REQUEST {
+    string productTitle
+    string productDetails
+    string selectedTypes
+  }
+  DOCUMENT {
+    string type
+    string content
+  }
+  EDIT {
+    string documentType
+    string editedContent
+  }
+  </pre>
+
+  <h2>Design Decisions</h2>
+  <table>
+    <tr><th>ID</th><th>Decision</th></tr>
+    <tr><td>DEC-STACK</td><td>React + Vite + Express + TypeScript monorepo</td></tr>
+    <tr><td>DEC-DETERMINISTIC</td><td>Deterministic template generation, no external model (see adr/ADR-DETERMINISTIC.md)</td></tr>
+    <tr><td>DEC-EXPORTSERVER</td><td>Server-side Word/PDF/mockup export of edited text</td></tr>
+    <tr><td>DEC-NOPERSIST</td><td>Stateless back-end, no user-content store</td></tr>
+    <tr><td>DEC-DARKONLY</td><td>Dark theme only on swappable tokens</td></tr>
+    <tr><td>DEC-MONOREPO</td><td>Shared contract/validation/naming workspace</td></tr>
+  </table>
+
+  <h2>Traceability (summary)</h2>
+  <table>
+    <tr><th>Requirement</th><th>Components</th><th>Test/Check</th></tr>
+    <tr><td>FR-PRD-SECTIONS</td><td>COMP-PRDGEN</td><td>AT-PRD-SECTIONS</td></tr>
+    <tr><td>FR-TRS-SECTIONS</td><td>COMP-TRSGEN</td><td>AT-TRS-SECTIONS</td></tr>
+    <tr><td>FR-UX-SEGMENTS</td><td>COMP-UXGEN</td><td>AT-UX-SEGMENTS</td></tr>
+    <tr><td>FR-GEN-TRIGGER</td><td>COMP-APICLIENT, COMP-HTTPAPI, COMP-GENSERVICE</td><td>AT-GEN-SELECTED</td></tr>
+    <tr><td>FR-EXPORT-WORD / FR-EXPORT-PDF</td><td>COMP-EXPORTSVC, COMP-EXPORTUI</td><td>AT-EXPORT-WORDPDF</td></tr>
+    <tr><td>FR-NAME-PREFIX</td><td>COMP-NAMING</td><td>AT-EXPORT-WORDPDF</td></tr>
+    <tr><td>NFR-USAB-ACCESS</td><td>COMP-THEME</td><td>AT-THEME-USE (axe-core)</td></tr>
+    <tr><td>NFR-PERF-GENLATENCY</td><td>COMP-GENSERVICE</td><td>AT-PERF-GEN</td></tr>
+    <tr><td>NFR-DATA-NOPERSIST</td><td>COMP-HTTPAPI, COMP-GENSERVICE</td><td>No-store assertion</td></tr>
+  </table>
+
+  <p>See <a href="design.md">design.md</a> for the full Interfaces, Core vs. Shell, Test
+     Strategy, Risks, and complete Traceability Matrix.</p>
+</main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+</body>
+</html>
